@@ -1,0 +1,164 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum Emotion {
+  HAPPY
+  SAD
+  CALM
+  ANXIOUS
+  STRESSED
+  ANGRY
+  NEUTRAL
+  OTHER
+}
+
+enum ArticleTag {
+  Burnout
+  Anxiety
+  Stress
+  Wellness
+  Other
+}
+
+enum SupportRequestType {
+  CONTACT
+  SUPPORT
+}
+
+enum SupportRequestStatus {
+  PENDING
+  IN_PROGRESS
+  RESOLVED
+  CANCELED
+}
+
+model User {
+  id               String               @id @default(auto()) @map("_id") @db.ObjectId
+  email            String               @unique
+  name             String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  checkIns         CheckIn[]
+  assessments      AssessmentSubmission[]
+  supportRequests  SupportRequest[]
+}
+
+model CheckIn {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+  emotion   Emotion
+  date      DateTime
+  note      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, date])
+}
+
+model Article {
+  id                  String     @id @default(auto()) @map("_id") @db.ObjectId
+  title               String
+  description         String
+  tag                 ArticleTag
+  readingTimeMinutes  Int
+  url                 String?
+
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  @@index([tag])
+}
+
+model Exercise {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  title       String
+  description String
+  category    String
+  durationMin Int?
+  content     String
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category])
+}
+
+model AssessmentTemplate {
+  id          String               @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  description String?
+  questions   AssessmentQuestion[]
+  submissions AssessmentSubmission[]
+
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+}
+
+model AssessmentQuestion {
+  id          String              @id @default(auto()) @map("_id") @db.ObjectId
+  templateId  String              @db.ObjectId
+  template    AssessmentTemplate  @relation(fields: [templateId], references: [id])
+  order       Int
+  text        String
+  scaleMin    Int                 @default(0)
+  scaleMax    Int                 @default(4)
+  responses   AssessmentResponse[]
+
+  @@index([templateId, order])
+}
+
+model AssessmentSubmission {
+  id             String               @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String               @db.ObjectId
+  user           User                 @relation(fields: [userId], references: [id])
+
+  templateId     String               @db.ObjectId
+  template       AssessmentTemplate   @relation(fields: [templateId], references: [id])
+
+  startedAt      DateTime             @default(now())
+  completedAt    DateTime?
+  totalScore     Int?
+  classification String?
+  responses      AssessmentResponse[]
+
+  @@index([userId, completedAt])
+}
+
+model AssessmentResponse {
+  id           String               @id @default(auto()) @map("_id") @db.ObjectId
+  submissionId String               @db.ObjectId
+  submission   AssessmentSubmission  @relation(fields: [submissionId], references: [id])
+
+  questionId   String               @db.ObjectId
+  question     AssessmentQuestion    @relation(fields: [questionId], references: [id])
+
+  value        Int
+  note         String?
+
+  @@index([submissionId])
+  @@index([questionId])
+}
+
+model SupportRequest {
+  id         String               @id @default(auto()) @map("_id") @db.ObjectId
+  userId     String               @db.ObjectId
+  user       User                 @relation(fields: [userId], references: [id])
+
+  type       SupportRequestType
+  message    String?
+  status     SupportRequestStatus @default(PENDING)
+
+  createdAt  DateTime             @default(now())
+  handledAt  DateTime?
+
+  @@index([userId, status])
+}
